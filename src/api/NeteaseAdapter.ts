@@ -46,14 +46,18 @@ export const api = {
   },
 
   // ============ 歌曲 ============
-  async songDetail(ids: number[]): Promise<Song[]> {
-    if (!ids.length) return []
-    const key = 'songs:' + ids.slice().sort().join(',')
-    return cached(key, TTL.songDetail, async () => {
-      const r = await request<any>('/song/detail', { ids: ids.join(',') })
-      return (r.songs ?? []) as Song[]
-    })
-  },
+async songDetail(ids: number[]): Promise<Song[]> {
+  if (!ids.length) return []
+  const key = 'songs:' + ids.slice().sort().join(',')
+  return cached(key, TTL.songDetail, async () => {
+    const r = await request<any>('/song/detail', { ids: ids.join(',') })
+    return (r.songs ?? []).map((s: any) => ({
+      ...s,
+      // 过滤掉 id 为 0 的占位歌手
+      ar: (s.ar ?? []).filter((a: any) => a.id > 0),
+    })) as Song[]
+  })
+},
 
   async songUrl(id: number, level: Quality = 'exhigh'): Promise<SongUrl> {
     const r = await request<any>('/song/url/v1', { id, level })

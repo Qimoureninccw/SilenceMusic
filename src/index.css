@@ -34,3 +34,21 @@
     color-mix(in srgb, var(--accent) 50%, #7c3aed) 100%
   );
 }
+
+/* ============ 动态流动背景动画 ============ */
+@property --x1 { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --y1 { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --x2 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --y2 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+
+@keyframes flow-bg {
+  0% { --x1: 0%; --y1: 0%; --x2: 100%; --y2: 100%; }
+  25% { --x1: 20%; --y1: 80%; --x2: 80%; --y2: 20%; }
+  50% { --x1: 100%; --y1: 100%; --x2: 0%; --y2: 0%; }
+  75% { --x1: 80%; --y1: 20%; --x2: 20%; --y2: 80%; }
+  100% { --x1: 0%; --y1: 0%; --x2: 100%; --y2: 100%; }
+}
+
+.animate-flow-bg {
+  animation: flow-bg var(--bg-speed, 20s) linear infinite;
+}

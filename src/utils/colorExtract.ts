@@ -1,6 +1,5 @@
 // src/utils/colorExtract.ts
 
-/** 把 rgb 转 hsl */
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255; g /= 255; b /= 255
   const max = Math.max(r, g, b), min = Math.min(r, g, b)
@@ -20,35 +19,29 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   return [h * 360, s * 100, l * 100]
 }
 
-/** hsl 转 rgb hex */
-function hslToHex(h: number, s: number, l: number): string {
+function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
   s /= 100; l /= 100
   const k = (n: number) => (n + h / 30) % 12
   const a = s * Math.min(l, 1 - l)
   const f = (n: number) => {
     const color = l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))
-    return Math.round(255 * color).toString(16).padStart(2, '0')
+    return Math.round(255 * color)
   }
-  return `#${f(0)}${f(8)}${f(4)}`
+  return { r: f(0), g: f(8), b: f(4) }
 }
 
-export interface ExtractedColor {
+export interface ExtractedColors {
   accent: string        // 主色 hex
-  accentHover: string   // hover 色 hex
+  accentHover: string   
   accentRgb: string     // "r, g, b"
+  secondary: string     // 辅色 hex（互补色，用于背景）
 }
 
-/**
- * 从图片 url 提取主题色
- * @param imageUrl 图片地址
- * @param opts.saturationCap 饱和度上限（默认 55，防止过艳）
- * @param opts.lightness 目标亮度（默认 55，太暗会难看）
- */
 export async function extractThemeColor(
   imageUrl: string,
   opts: { saturationCap?: number; lightness?: number } = {},
-): Promise<ExtractedColor | null> {
-  const { saturationCap = 55, lightness = 55 } = opts
+): Promise<ExtractedColors | null> {
+  const { saturationCap = 60, lightness = 55 } = opts
 
   return new Promise(resolve => {
     const img = new Image()
@@ -57,7 +50,6 @@ export async function extractThemeColor(
 
     img.onload = () => {
       try {
-        // 缩小到 32x32 采样，性能好
         const size = 32
         const canvas = document.createElement('canvas')
         canvas.width = size
@@ -68,28 +60,27 @@ export async function extractThemeColor(
         ctx.drawImage(img, 0, 0, size, size)
         const { data } = ctx.getImageData(0, 0, size, size)
 
-        // 收集所有像素的 hsl
         const pixels: { h: number; s: number; l: number }[] = []
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3]
-          if (a < 128) continue       // 忽略透明
+          if (a < 128) continue
           const [h, s, l] = rgbToHsl(r, g, b)
-          // 忽略极暗、极亮、灰度像素
           if (l < 15 || l > 90) continue
           if (s < 10) continue
           pixels.push({ h, s, l })
         }
 
+        // 纯灰度/黑白封面回退
         if (pixels.length === 0) {
-          // 全是灰度/黑白封面 → 回退到中性主题
           return resolve({
             accent: '#8b5cf6',
             accentHover: '#7c3aed',
             accentRgb: '139, 92, 246',
+            secondary: '#ec4899',
           })
         }
 
-        // 按色相分桶（12 个桶，每 30 度），找最大的桶
+        // 按色相分桶，找主色
         const buckets: { h: number; s: number; l: number; count: number }[] = []
         for (const p of pixels) {
           const bucket = Math.floor(p.h / 30)
@@ -100,31 +91,31 @@ export async function extractThemeColor(
           buckets[bucket].count++
         }
 
-        // 找像素数最多的桶
         const dominant = buckets
           .filter(Boolean)
           .reduce((a, b) => (a.count >= b.count ? a : b))
 
-        // 桶内平均
-        const avgH = dominant.h / dominant.count
-        let avgS = dominant.s / dominant.count
+        let avgH = dominant.h / dominant.count
+        let avgS = Math.min(dominant.s / dominant.count, saturationCap)
         const avgL = dominant.l / dominant.count
-
-        // 压制过高的饱和度
-        if (avgS > saturationCap) avgS = saturationCap
-        // 太暗或太亮都往中间拉
         const targetL = Math.max(35, Math.min(65, (avgL + lightness) / 2))
 
-        const accent = hslToHex(avgH, avgS, targetL)
-        const accentHover = hslToHex(avgH, Math.min(avgS + 10, saturationCap + 10), Math.max(targetL - 10, 30))
+        // 生成主色
+        const mainRgb = hslToRgb(avgH, avgS, targetL)
+        const accent = `#${mainRgb.r.toString(16).padStart(2, '0')}${mainRgb.g.toString(16).padStart(2, '0')}${mainRgb.b.toString(16).padStart(2, '0')}`
+        const accentRgbStr = `${mainRgb.r}, ${mainRgb.g}, ${mainRgb.b}`
 
-        // 转 rgb
-        const rgb = hexToRgb(accent)
-        const accentRgb = `${rgb.r}, ${rgb.g}, ${rgb.b}`
+        // 生成辅色（色相旋转 60度，亮度微调，用于背景渐变增加层次）
+        const secondaryH = (avgH + 60) % 360
+        const secondaryRgb = hslToRgb(secondaryH, avgS, targetL * 0.8)
+        const secondary = `#${secondaryRgb.r.toString(16).padStart(2, '0')}${secondaryRgb.g.toString(16).padStart(2, '0')}${secondaryRgb.b.toString(16).padStart(2, '0')}`
 
-        resolve({ accent, accentHover, accentRgb })
+        // 主色的 hover 色（亮度降 15%）
+        const hoverRgb = hslToRgb(avgH, avgS, Math.max(targetL - 15, 20))
+        const accentHover = `#${hoverRgb.r.toString(16).padStart(2, '0')}${hoverRgb.g.toString(16).padStart(2, '0')}${hoverRgb.b.toString(16).padStart(2, '0')}`
+
+        resolve({ accent, accentHover, accentRgb: accentRgbStr, secondary })
       } catch (e) {
-        console.warn('[extractThemeColor] failed', e)
         resolve(null)
       }
     }
@@ -132,13 +123,4 @@ export async function extractThemeColor(
     img.onerror = () => resolve(null)
     img.src = `${imageUrl}?param=100y100`
   })
-}
-
-function hexToRgb(hex: string) {
-  const h = hex.replace('#', '')
-  return {
-    r: parseInt(h.slice(0, 2), 16),
-    g: parseInt(h.slice(2, 4), 16),
-    b: parseInt(h.slice(4, 6), 16),
-  }
 }

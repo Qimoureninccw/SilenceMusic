@@ -1,6 +1,6 @@
 // src/store/themeStore.ts
 import { create } from 'zustand'
-import { type ExtractedColor } from '../utils/colorExtract'
+import { type ExtractedColors } from '../utils/colorExtract'
 
 export interface ThemeColor {
   id: string
@@ -23,10 +23,10 @@ export const THEMES: ThemeColor[] = [
 interface ThemeState {
   themeId: string
   customAccent: string | null   // 自定义十六进制色，比如 '#ff0000'
-  accentOverride: ExtractedColor | null
+  accentOverride: ExtractedColors | null
   setTheme: (id: string) => void
   setCustomTheme: (hex: string) => void
-  setCoverColor: (color: ExtractedColor | null) => void
+  setCoverColor: (color: ExtractedColors | null) => void
   initTheme: () => void
 }
 
