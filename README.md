@@ -13,7 +13,7 @@
 
 ## API
 
-- **音乐元数据**：SilenceMusicAPI（`https://silence-music-api.de5.net`，网易云 API Enhanced）
+- **音乐元数据**：SilenceMusicAPI（`https://silence-music-api.de5.net`）
 - **音频地址**：Meting API（`https://api.qijieya.cn/meting/`）
 
 ## 说明
