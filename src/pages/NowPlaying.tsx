@@ -1,5 +1,5 @@
 // src/pages/NowPlaying.tsx
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import {
   ChevronDown, Play, Pause, SkipBack, SkipForward,
@@ -60,7 +60,7 @@ function WordByWord({
           <span
             key={i}
             style={{
-              backgroundImage: `linear-gradient(to right, var(--accent) ${percent}%, #d4d4d4 ${percent}%)`,
+              backgroundImage: `linear-gradient(to right, var(--accent) ${percent}%, rgba(255,255,255,0.65) ${percent}%)`,
               WebkitBackgroundClip: 'text',
               backgroundClip: 'text',
               color: 'transparent',
@@ -84,22 +84,39 @@ export default function NowPlaying() {
     queue, currentIndex, playing, currentTime, duration, mode, volume,
     toggle, next, prev, seek, setVolume, setMode,
   } = usePlayerStore()
-  
+
   // 获取光影设置
   const { speed, blur, opacity, scale } = useBgStore()
 
   const song: Song | undefined = currentIndex >= 0 ? queue[currentIndex] : undefined
+  const songId = song?.id
+  const picUrl = song?.al?.picUrl
 
-  const [lines, setLines] = useState<LyricLine[]>([])
-  const [dynamicCover, setDynamicCover] = useState<string | null>(null)
-  const [bgColors, setBgColors] = useState<ExtractedColors | null>(null)
-  
+  const [lyricData, setLyricData] = useState<{ songId: number; lines: LyricLine[] } | null>(null)
+  const [dynamicCoverData, setDynamicCoverData] = useState<{ songId: number; url: string | null } | null>(null)
+  const [bgColorData, setBgColorData] = useState<{ picUrl: string; colors: ExtractedColors | null } | null>(null)
+  const activeSongId = song?.id
+  const lines = useMemo(
+    () => activeSongId !== undefined && lyricData?.songId === activeSongId ? lyricData.lines : [],
+    [activeSongId, lyricData],
+  )
+  const dynamicCover = song && dynamicCoverData?.songId === song.id ? dynamicCoverData.url : null
+  const bgColors = song?.al?.picUrl && bgColorData?.picUrl === song.al.picUrl
+    ? bgColorData.colors
+    : null
+
   const lyricBoxRef = useRef<HTMLDivElement>(null)
-  const lineRefs = useRef<(HTMLDivElement | null)[]>([])
+  const lineRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const scrollRafRef = useRef(0)
+  const currentLineRef = useRef(-1)
+
+  const [isManualScrolling, setIsManualScrolling] = useState(false)
+  const scrollTimeoutRef = useRef<number | null>(null)
 
   // 每帧刷新的平滑时间
   const [smoothTime, setSmoothTime] = useState(0)
   useEffect(() => {
+    if (!playing) return
     let raf = 0
     const tick = () => {
       setSmoothTime(player.currentTime)
@@ -107,81 +124,134 @@ export default function NowPlaying() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [])
+  }, [playing])
 
   // 加载歌词
   useEffect(() => {
-    if (!song) { setLines([]); return }
+    if (songId === undefined) return
     let canceled = false
-    api.lyric(song.id).then(l => {
+    api.lyric(songId).then(l => {
       if (canceled) return
-      setLines(parseLyricFull(l.lrc, l.yrc, l.tlyric, l.romalrc))
-    }).catch(() => setLines([]))
+      setLyricData({ songId, lines: parseLyricFull(l.lrc, l.yrc, l.tlyric, l.romalrc) })
+    }).catch(error => {
+      if (canceled) return
+      console.error('加载歌词失败', error)
+      setLyricData({ songId, lines: [] })
+    })
     return () => { canceled = true }
-  }, [song?.id])
+  }, [songId])
 
   // 加载动态封面
   useEffect(() => {
-    if (!song) { setDynamicCover(null); return }
+    if (songId === undefined) return
     let canceled = false
     ensureGuestCookie()
-      .then(() => api.dynamicCover(song.id))
+      .then(() => api.dynamicCover(songId))
       .then(r => {
         if (canceled) return
-        setDynamicCover(r.videoUrl ?? null)
+        setDynamicCoverData({ songId, url: r.videoUrl })
       })
-      .catch(() => { if (!canceled) setDynamicCover(null) })
+      .catch(error => {
+        if (canceled) return
+        console.warn('加载动态封面失败', error)
+        setDynamicCoverData({ songId, url: null })
+      })
     return () => { canceled = true }
-  }, [song?.id])
+  }, [songId])
 
   // 提取背景颜色
   useEffect(() => {
-    if (!song?.al?.picUrl) { setBgColors(null); return }
+    if (!picUrl) return
     let canceled = false
-    extractThemeColor(song.al.picUrl).then(c => {
-      if (!canceled) setBgColors(c)
+    extractThemeColor(picUrl).then(colors => {
+      if (!canceled) setBgColorData({ picUrl, colors })
+    }).catch(error => {
+      if (!canceled) {
+        console.warn('提取封面颜色失败', error)
+        setBgColorData({ picUrl, colors: null })
+      }
     })
     return () => { canceled = true }
-  }, [song?.al?.picUrl])
+  }, [picUrl])
 
   // 当前高亮行
   const currentLine = useMemo(
     () => findCurrentLine(lines, currentTime),
     [lines, currentTime],
   )
-
-  // 滚动逻辑
   useEffect(() => {
-    if (currentLine < 0) return
-    const el = lineRefs.current[currentLine]
-    const box = lyricBoxRef.current
-    if (!el || !box) return
+    currentLineRef.current = currentLine
+  }, [currentLine])
 
+  const scrollToLine = useCallback((index: number) => {
+    const el = lineRefs.current[index]
+    const box = lyricBoxRef.current
+    if (!el || !box || index < 0) return
+
+    cancelAnimationFrame(scrollRafRef.current)
     const target = el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2
     const start = box.scrollTop
     const distance = target - start
-    const duration = 800
     const startTime = performance.now()
-
-    let raf = 0
-    const ease = (t: number) => 1 - Math.pow(1 - t, 5)
+    const duration = 650
 
     const step = (now: number) => {
-      const elapsed = now - startTime
-      const progress = Math.min(elapsed / duration, 1)
-      box.scrollTop = start + distance * ease(progress)
-      if (progress < 1) raf = requestAnimationFrame(step)
+      const progress = Math.min((now - startTime) / duration, 1)
+      const eased = 1 - Math.pow(1 - progress, 5)
+      box.scrollTop = start + distance * eased
+      if (progress < 1) scrollRafRef.current = requestAnimationFrame(step)
     }
 
-    cancelAnimationFrame(raf)
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [currentLine])
+    scrollRafRef.current = requestAnimationFrame(step)
+  }, [])
+
+  const handleLyricSeek = (time: number) => {
+    if (!Number.isFinite(time)) return
+    if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current)
+    setIsManualScrolling(false)
+    seek(Math.max(0, Math.min(time, duration > 0 ? duration : time)))
+  }
+
+  // 滚动逻辑（自动居中 + 手动接管）
+  useEffect(() => {
+    if (currentLine >= 0 && !isManualScrolling) scrollToLine(currentLine)
+    return () => cancelAnimationFrame(scrollRafRef.current)
+  }, [currentLine, isManualScrolling, scrollToLine])
+
+  // 监听用户滑动（鼠标滚轮 / 手指触摸）
+  useEffect(() => {
+    const box = lyricBoxRef.current
+    if (!box) return
+
+    const handleUserScroll = () => {
+      setIsManualScrolling(true)
+      if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current)
+
+      scrollTimeoutRef.current = window.setTimeout(() => {
+        setIsManualScrolling(false)
+        scrollToLine(currentLineRef.current)
+      }, 1500)
+    }
+
+    // Track intentional input, not programmatic scroll events.
+    box.addEventListener('wheel', handleUserScroll, { passive: true })
+    box.addEventListener('touchmove', handleUserScroll, { passive: true })
+
+    return () => {
+      box.removeEventListener('wheel', handleUserScroll)
+      box.removeEventListener('touchmove', handleUserScroll)
+      if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current)
+      cancelAnimationFrame(scrollRafRef.current)
+    }
+  }, [scrollToLine])
 
   // 键盘快捷键
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+      const target = e.target
+      if (target instanceof HTMLElement && (
+        target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)
+      )) return
       if (e.code === 'Space') { e.preventDefault(); toggle() }
       else if (e.code === 'ArrowRight') seek(Math.min(currentTime + 5, duration))
       else if (e.code === 'ArrowLeft') seek(Math.max(currentTime - 5, 0))
@@ -215,49 +285,48 @@ export default function NowPlaying() {
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-neutral-950">
-      {/* ===== 动态流动光晕背景 ===== */}
+      {/* ===== 背景层：更克制的光晕 + 暗角 ===== */}
       <div className="fixed inset-0 bg-neutral-950 pointer-events-none">
         {bgColors ? (
           <div
             className="absolute inset-[-50%] w-[200vw] h-[200vh] animate-flow-bg"
             style={{
-              ['--bg-speed' as any]: `${speed}s`,
+              '--bg-speed': `${speed}s`,
               background: `
-                radial-gradient(circle at var(--x1) var(--y1), ${bgColors.accent} 0%, transparent 50%),
-                radial-gradient(circle at var(--x2) var(--y2), ${bgColors.secondary} 0%, transparent 60%),
-                radial-gradient(circle at var(--x1) var(--y2), ${bgColors.accent} 0%, transparent 40%)
+                radial-gradient(circle at var(--x1) var(--y1), ${bgColors.accent} 0%, transparent 55%),
+                radial-gradient(circle at var(--x2) var(--y2), ${bgColors.secondary} 0%, transparent 65%),
+                radial-gradient(circle at var(--x1) var(--y2), ${bgColors.accent} 0%, transparent 45%)
               `,
               filter: `blur(${blur}px)`,
-              opacity: opacity,
+              opacity: opacity * 0.85,
               transform: `scale(${scale})`,
-            }}
+            } as CSSProperties}
           />
-        ) : (
-          cover && (
-            <div
-              className="absolute inset-0 bg-cover bg-center scale-110"
-              style={{ backgroundImage: `url(${cover})`, filter: `blur(${blur}px)`, opacity: 0.3 }}
-            />
-          )
+        ) : cover && (
+          <div
+            className="absolute inset-0 bg-cover bg-center scale-110"
+            style={{ backgroundImage: `url(${cover})`, filter: `blur(${blur}px)`, opacity: 0.28 }}
+          />
         )}
 
-        {/* 压暗遮罩，保证文字清晰 */}
-        <div className="absolute inset-0 bg-neutral-950/40" />
-        
+        {/* 暗角遮罩 */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(0,0,0,0.55)_100%)]" />
+
         {/* 噪点层 */}
         <div
-          className="absolute inset-0 opacity-[0.04] pointer-events-none mix-blend-overlay"
+          className="absolute inset-0 opacity-[0.03] mix-blend-overlay"
           style={{
             backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
           }}
         />
       </div>
-      {/* ======================= */}
+
       {/* 顶部返回 */}
       <button
         onClick={() => navigate(-1)}
-        className="absolute top-4 left-4 z-20 p-2 rounded-full hover:bg-white/10 text-white/70 hover:text-white"
+        className="absolute top-4 left-4 z-20 p-2 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors"
         title="返回 (Esc)"
+        aria-label="返回"
       >
         <ChevronDown size={24} />
       </button>
@@ -267,7 +336,7 @@ export default function NowPlaying() {
         {/* 左：封面 + 信息 */}
         <div className="flex flex-col items-center gap-2 md:gap-6 w-full md:max-w-md shrink-0">
           <div
-            className={`relative w-32 h-32 md:w-80 md:h-80 rounded-2xl overflow-hidden shadow-2xl transition-transform duration-700 ${
+            className={`relative w-32 h-32 md:w-80 md:h-80 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/[0.06] transition-transform duration-700 ${
               playing ? '' : 'scale-95'
             }`}
           >
@@ -291,7 +360,7 @@ export default function NowPlaying() {
           </div>
 
           <div className="text-center">
-            <div className="text-base md:text-2xl font-bold text-white line-clamp-1 md:line-clamp-2 mb-1 md:mb-2">
+            <div className="text-base md:text-2xl font-bold text-white line-clamp-1 md:line-clamp-2 mb-1 md:mb-2 tracking-tight">
               {song.name}
             </div>
 
@@ -344,54 +413,75 @@ export default function NowPlaying() {
                   const distance = i - currentLine
                   const absDist = Math.abs(distance)
 
-                  const opacity = active ? 1 : Math.max(0.15, 1 - absDist * 0.35)
-                  const blurPx = active ? 0 : Math.min(absDist * 1.5, 3)
-                  const scale = active ? 1.08 : Math.max(0.92, 1 - absDist * 0.04)
-                  const fontSize = active ? 22 : Math.max(15, 22 - absDist * 2)
+                  // 手动滑动时：当前行保持 1，其余 0.75；自动播放时按距离衰减
+                  const opacity = active
+                    ? 1
+                    : isManualScrolling
+                      ? 0.75
+                      : Math.max(0.15, 1 - absDist * 0.35)
+                  const blurPx = isManualScrolling ? 0 : (active ? 0 : Math.min(absDist * 1.5, 3))
+
+                  // 固定字号与行高，保证所有行文字 x 轴起点一致
+                  const fontSize = 20
                   const fontWeight = active ? 700 : 400
-                  const letterSpacing = active ? '0.03em' : '0'
-                  const translateY = active ? -4 : 0
-                  const lineHeight = active ? 1.6 : 1.4
+                  const letterSpacing = active ? '0.02em' : '0'
+                  const lineHeight = 1.6
+                  const translateY = active ? -2 : 0
+                  const scale = active ? 1.08 : 1
 
                   const transition = `
                     opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
                     filter 0.8s cubic-bezier(0.16, 1, 0.3, 1),
                     transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-                    font-size 0.8s cubic-bezier(0.16, 1, 0.3, 1),
                     font-weight 0.8s cubic-bezier(0.16, 1, 0.3, 1),
                     letter-spacing 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-                    color 0.8s cubic-bezier(0.16, 1, 0.3, 1)
+                    color 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                    background-color 0.4s ease,
+                    border-color 0.4s ease,
+                    box-shadow 0.4s ease
                   `
 
+                  // 仅在手动态滑动时，当前行才显示毛玻璃块 + 光晕
+                  const highlightClass = active && isManualScrolling
+                    ? 'border-white/[0.12] bg-white/[0.07] shadow-[0_0_48px_rgba(var(--accent-rgb),0.18)]'
+                    : active
+                      ? 'border-transparent bg-transparent'
+                      : 'border-transparent hover:border-white/[0.08] hover:bg-white/[0.04]'
+
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={i}
                       ref={el => { lineRefs.current[i] = el }}
-                      onClick={() => seek(line.time)}
-                      className="py-3 cursor-pointer origin-center md:origin-left"
+                      onClick={() => handleLyricSeek(line.time)}
+                      aria-current={active ? 'true' : undefined}
+                      aria-label={`跳转到 ${fmt(line.time)}：${line.text || '音乐'}`}
+                      title={`点击跳转到 ${fmt(line.time)}`}
+                      className={`group w-full rounded-2xl border py-3.5 px-4 text-left cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-400/70 ${highlightClass}`}
                       style={{
                         opacity,
                         filter: `blur(${blurPx}px)`,
                         transform: `translateY(${translateY}px) scale(${scale})`,
+                        transformOrigin: 'left center',
                         fontSize: `${fontSize}px`,
                         fontWeight,
                         letterSpacing,
                         lineHeight,
                         transition,
-                        willChange: 'transform, opacity, filter, font-size',
+                        willChange: 'transform, opacity, filter',
                       }}
                     >
                       <div>
                         {line.words && active ? (
                           <WordByWord
                             words={line.words}
-                            currentTime={smoothTime}
+                            currentTime={playing ? smoothTime : currentTime}
                             glow
                           />
                         ) : (
                           <span
                             style={{
-                              color: active ? 'var(--accent)' : '#e5e5e5',
+                              color: active ? (isManualScrolling ? '#ffffff' : 'var(--accent)') : '#e5e5e5',
                               transition,
                             }}
                           >
@@ -425,7 +515,7 @@ export default function NowPlaying() {
                           {line.roma}
                         </div>
                       )}
-                    </div>
+                    </button>
                   )
                 })}
               </div>
@@ -434,9 +524,9 @@ export default function NowPlaying() {
         </div>
       </div>
 
-      {/* 底部控制栏 */}
-      <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent backdrop-blur-sm">
-        <div className="max-w-4xl mx-auto px-4 md:px-8 py-6 flex flex-col gap-3">
+      {/* 底部控制栏：半透明毛玻璃，透出后方光晕 */}
+      <div className="absolute bottom-0 left-0 right-0 z-20 border-t border-white/[0.06] bg-neutral-950/35 backdrop-blur-xl backdrop-saturate-150">
+        <div className="max-w-4xl mx-auto px-4 md:px-8 py-5 flex flex-col gap-3">
           <div className="flex items-center gap-3 text-xs text-neutral-300">
             <span className="w-10 text-right tabular-nums">{fmt(currentTime)}</span>
             <input
@@ -445,7 +535,8 @@ export default function NowPlaying() {
               max={duration || 0}
               value={currentTime}
               onChange={e => seek(+e.target.value)}
-              className="flex-1 accent-pink-500 cursor-pointer"
+              className="flex-1 player-range cursor-pointer"
+              aria-label="播放进度"
             />
             <span className="w-10 tabular-nums">{fmt(duration)}</span>
           </div>
@@ -453,8 +544,9 @@ export default function NowPlaying() {
           <div className="flex items-center justify-between">
             <button
               onClick={cycleMode}
-              className="text-neutral-400 hover:text-white p-2 rounded hover:bg-white/10 transition-colors"
+              className="text-neutral-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
               title={`播放模式：${mode}`}
+              aria-label="切换播放模式"
             >
               <ModeIcon mode={mode} />
             </button>
@@ -464,13 +556,15 @@ export default function NowPlaying() {
                 onClick={prev}
                 className="text-neutral-300 hover:text-white transition-colors"
                 title="上一首"
+                aria-label="上一首"
               >
                 <SkipBack size={28} />
               </button>
               <button
                 onClick={toggle}
-                className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform"
+                className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
                 title={playing ? '暂停' : '播放'}
+                aria-label={playing ? '暂停' : '播放'}
               >
                 {playing
                   ? <Pause size={24} fill="currentColor" />
@@ -481,6 +575,7 @@ export default function NowPlaying() {
                 onClick={next}
                 className="text-neutral-300 hover:text-white transition-colors"
                 title="下一首"
+                aria-label="下一首"
               >
                 <SkipForward size={28} />
               </button>
@@ -495,7 +590,8 @@ export default function NowPlaying() {
                 step={0.01}
                 value={volume}
                 onChange={e => setVolume(+e.target.value)}
-                className="w-24 accent-pink-500 cursor-pointer"
+                className="w-24 player-range cursor-pointer"
+                aria-label="音量"
               />
             </div>
           </div>
