@@ -1,99 +1,102 @@
 // src/pages/Home.tsx
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  Heart, History as HistoryIcon, BarChart3, Music2,
-} from 'lucide-react'
-import { useUserStore } from '../store/userStore'
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Heart, History as HistoryIcon, BarChart3, Music2 } from "lucide-react";
+import { useUserStore } from "../store/userStore";
+import RecommendSection from "../components/RecommendSection";
 
 /* ============ 时间文案 ============ */
-type TimeSlot = 'morning' | 'noon' | 'afternoon' | 'evening' | 'lateNight'
+type TimeSlot = "morning" | "noon" | "afternoon" | "evening" | "lateNight";
 
 function getTimeSlot(d: Date): TimeSlot {
-  const h = d.getHours()
-  if (h >= 5 && h < 11) return 'morning'
-  if (h >= 11 && h < 14) return 'noon'
-  if (h >= 14 && h < 18) return 'afternoon'
-  if (h >= 18 && h < 23) return 'evening'
-  return 'lateNight'
+  const h = d.getHours();
+  if (h >= 5 && h < 11) return "morning";
+  if (h >= 11 && h < 14) return "noon";
+  if (h >= 14 && h < 18) return "afternoon";
+  if (h >= 18 && h < 23) return "evening";
+  return "lateNight";
 }
 
 const GREETINGS: Record<TimeSlot, { title: string; subtitles: string[] }> = {
   morning: {
-    title: '早上好',
+    title: "早上好",
     subtitles: [
-      '新的一天开始啦，来点轻快的音乐唤醒耳朵吧 ☀️',
-      '早安，今天也要元气满满哦～',
-      '晨光正好，配一首歌刚刚好。',
+      "新的一天开始啦，来点轻快的音乐唤醒耳朵吧 ☀️",
+      "早安，今天也要元气满满哦～",
+      "晨光正好，配一首歌刚刚好。",
     ],
   },
   noon: {
-    title: '中午好',
+    title: "中午好",
     subtitles: [
-      '午休时间，放首歌放松一下眼睛和耳朵吧 🍱',
-      '吃饱了没？来点音乐消消食。',
-      '中午好，记得休息一下再继续。',
+      "午休时间，放首歌放松一下眼睛和耳朵吧 🍱",
+      "吃饱了没？来点音乐消消食。",
+      "中午好，记得休息一下再继续。",
     ],
   },
   afternoon: {
-    title: '下午好',
+    title: "下午好",
     subtitles: [
-      '下午容易犯困，来点节奏感强的提提神 ☕',
-      '阳光正好，适合听点慵懒的歌。',
-      '下午好，摸鱼也要有背景音乐。',
+      "下午容易犯困，来点节奏感强的提提神 ☕",
+      "阳光正好，适合听点慵懒的歌。",
+      "下午好，摸鱼也要有背景音乐。",
     ],
   },
   evening: {
-    title: '晚上好',
+    title: "晚上好",
     subtitles: [
-      '忙完一天啦，舒舒服服听会儿歌吧 🌙',
-      '晚上好，今天的歌单准备好了吗？',
-      '夜幕降临，让音乐陪你收尾。',
+      "忙完一天啦，舒舒服服听会儿歌吧 🌙",
+      "晚上好，今天的歌单准备好了吗？",
+      "夜幕降临，让音乐陪你收尾。",
     ],
   },
   lateNight: {
-    title: '深夜好',
+    title: "深夜好",
     subtitles: [
-      '夜深了，一个人 emo 嘛 (￣y▽,￣)╭ 记得好好睡觉哦~',
-      '深夜了，耳机音量调小一点，别吵到梦。',
-      '还不睡吗？那就再听一首吧 🌌',
+      "夜深了，一个人 emo 嘛 (￣y▽,￣)╭ 记得好好睡觉哦~",
+      "深夜了，耳机音量调小一点，别吵到梦。",
+      "还不睡吗？那就再听一首吧 🌌",
     ],
   },
-}
+};
 
 function useGreeting() {
-  const [slot, setSlot] = useState<TimeSlot>(() => getTimeSlot(new Date()))
-  const [subtitle, setSubtitle] = useState('')
+  const [slot, setSlot] = useState<TimeSlot>(() => getTimeSlot(new Date()));
+  const [subtitle, setSubtitle] = useState("");
 
   useEffect(() => {
     const update = () => {
-      const s = getTimeSlot(new Date())
-      setSlot(s)
-      const list = GREETINGS[s].subtitles
-      setSubtitle(list[Math.floor(Math.random() * list.length)])
-    }
-    update()
-    const timer = window.setInterval(update, 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
+      const s = getTimeSlot(new Date());
+      setSlot(s);
+      const list = GREETINGS[s].subtitles;
+      setSubtitle(list[Math.floor(Math.random() * list.length)]);
+    };
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  return { title: GREETINGS[slot].title, subtitle }
+  return { title: GREETINGS[slot].title, subtitle };
 }
 
 /* ============ 快捷入口 ============ */
 function QuickEntry({
-  to, icon, label, desc, color,
+  to,
+  icon,
+  label,
+  desc,
+  color,
 }: {
-  to: string
-  icon: React.ReactNode
-  label: string
-  desc?: string
-  color: string
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+  desc?: string;
+  color: string;
 }) {
   return (
     <Link
       to={to}
-      className="group flex items-center gap-3 p-4 bg-neutral-900/60 border border-white/[0.06] hover:bg-neutral-800/80 hover:border-white/[0.12] rounded-2xl transition-all duration-300 hover:-translate-y-0.5"
+      className="group flex items-center gap-3 p-4 bg-neutral-900/60 backdrop-blur-xl border border-white/[0.06] hover:bg-neutral-800/80 hover:border-white/[0.12] rounded-2xl transition-all duration-300 hover:-translate-y-0.5"
     >
       <div
         className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110"
@@ -105,24 +108,26 @@ function QuickEntry({
         <div className="text-sm font-medium text-neutral-100 group-hover:text-white transition-colors">
           {label}
         </div>
-        {desc && <div className="text-xs text-neutral-500 truncate mt-0.5">{desc}</div>}
+        {desc && (
+          <div className="text-xs text-neutral-500 truncate mt-0.5">{desc}</div>
+        )}
       </div>
     </Link>
-  )
+  );
 }
 
 /* ============ 页面 ============ */
 export default function Home() {
-  const { title, subtitle } = useGreeting()
+  const { title, subtitle } = useGreeting();
 
-  const likedIds = useUserStore(s => s.likedIds)
-  const history = useUserStore(s => s.history)
-  const playlists = useUserStore(s => s.playlists)
+  const likedIds = useUserStore((s) => s.likedIds);
+  const history = useUserStore((s) => s.history);
+  const playlists = useUserStore((s) => s.playlists);
 
   return (
     <div className="p-6 space-y-10 animate-fade-up">
-      {/* 品牌字 + 问候语，整体居中 */}
-      <div className="flex flex-col items-center text-center pt-6 md:pt-10">
+      {/* 品牌 + 问候语 */}
+      <div className="flex flex-col items-center text-center pt-4 md:pt-8">
         <div className="text-xs font-medium uppercase tracking-[0.3em] text-neutral-500 mb-6">
           Silence Music
         </div>
@@ -166,7 +171,8 @@ export default function Home() {
         />
       </section>
 
-      {/* 后续可扩展区域 */}
+      {/* 每日推荐 */}
+      <RecommendSection />
     </div>
-  )
+  );
 }

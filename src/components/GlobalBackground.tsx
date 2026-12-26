@@ -1,14 +1,22 @@
 // src/components/GlobalBackground.tsx
+import { useEffect } from 'react'
 import { useBgImageStore } from '../store/bgImageStore'
+import { useCustomBgStore } from '../store/customBgStore'
 
 export default function GlobalBackground() {
   const { url, blur, opacity, error, markError } = useBgImageStore()
+  const { objectUrl, loadFromDB } = useCustomBgStore()
+
+  useEffect(() => { loadFromDB() }, [loadFromDB])
+
+  // 自定义图优先；否则 API 图；都无则纯色
+  const finalUrl = objectUrl || (error ? null : url)
 
   return (
     <div className="fixed inset-0 -z-10 overflow-hidden bg-neutral-950">
-      {url && !error && (
+      {finalUrl && (
         <img
-          src={url}
+          src={finalUrl}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
@@ -17,12 +25,12 @@ export default function GlobalBackground() {
             opacity,
             transform: 'scale(1.08)',
           }}
-          onError={() => markError()}
+          onError={() => {
+            if (!objectUrl) markError()
+          }}
         />
       )}
-      {/* 暗色遮罩：比之前更深，保证前景文字可读 */}
       <div className="absolute inset-0 bg-neutral-950/70" />
-      {/* 顶部/底部渐变，让内容区更稳 */}
       <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/40 via-transparent to-neutral-950/60" />
     </div>
   )
