@@ -50,12 +50,11 @@ function MediaSessionSync() {
     })
     return () => { canceled = true }
   }, [themeId, song?.id, setCoverColor])
+
   useEffect(() => {
-  // 页面打开时如果没有有效 blob（刷新后 blob 失效），重新拉一张
-  if (!bgUrl || !bgUrl.startsWith('blob:')) {
-    bgRefresh()
-  }
-}, []) // 只在挂载时执行一次
+    if (!bgUrl) bgRefresh()
+  }, [])
+
   return null
 }
 

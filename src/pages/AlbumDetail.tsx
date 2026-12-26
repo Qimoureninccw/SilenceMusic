@@ -34,26 +34,23 @@ export default function AlbumDetail() {
         setAlbum(r.album)
         setSongs(r.songs ?? [])
       })
-      .catch(err => {
-        if (!canceled) console.error('[AlbumDetail]', err)
-      })
+      .catch(err => { if (!canceled) console.error('[AlbumDetail]', err) })
       .finally(() => { if (!canceled) setLoading(false) })
     return () => { canceled = true }
   }, [id])
 
-  // 加载骨架
   if (loading) {
     return (
       <div className="p-6 animate-pulse">
         <div className="w-9 h-9 rounded-full bg-neutral-800/70 mb-4" />
-        <div className="flex flex-col md:flex-row gap-5 md:gap-8 mb-8">
-          <div className="w-40 h-40 md:w-52 md:h-52 rounded-2xl bg-neutral-800/70 shrink-0 mx-auto md:mx-0" />
+        <div className="flex flex-col sm:flex-row gap-5 sm:gap-8 mb-8">
+          <div className="w-36 h-36 sm:w-52 sm:h-52 rounded-2xl bg-neutral-800/70 shrink-0 mx-auto sm:mx-0" />
           <div className="flex-1 flex flex-col justify-end gap-3 min-w-0">
-            <div className="h-3 w-12 bg-neutral-800/70 rounded" />
-            <div className="h-7 md:h-9 w-2/3 bg-neutral-800/70 rounded" />
-            <div className="h-3.5 w-1/3 bg-neutral-800/70 rounded" />
-            <div className="h-3.5 w-1/4 bg-neutral-800/70 rounded" />
-            <div className="flex gap-3 mt-2 justify-center md:justify-start">
+            <div className="h-3 w-12 bg-neutral-800/70 rounded mx-auto sm:mx-0" />
+            <div className="h-7 sm:h-9 w-2/3 bg-neutral-800/70 rounded mx-auto sm:mx-0" />
+            <div className="h-3.5 w-1/3 bg-neutral-800/70 rounded mx-auto sm:mx-0" />
+            <div className="h-3.5 w-1/4 bg-neutral-800/70 rounded mx-auto sm:mx-0" />
+            <div className="flex gap-3 mt-2 justify-center sm:justify-start">
               <div className="h-10 w-28 rounded-full bg-neutral-800/70" />
               <div className="h-10 w-24 rounded-full bg-neutral-800/70" />
             </div>
@@ -68,7 +65,6 @@ export default function AlbumDetail() {
     )
   }
 
-  // 空态
   if (!album) {
     return (
       <div className="p-6">
@@ -110,9 +106,8 @@ export default function AlbumDetail() {
         <ArrowLeft size={20} />
       </button>
 
-      {/* 头部 */}
-      <div className="flex flex-col md:flex-row gap-5 md:gap-8 mb-8">
-        <div className="group relative w-40 h-40 md:w-52 md:h-52 rounded-2xl overflow-hidden bg-neutral-800 shrink-0 mx-auto md:mx-0 shadow-[var(--shadow-lg)] ring-1 ring-white/[0.06]">
+      <div className="flex flex-col sm:flex-row gap-5 sm:gap-8 mb-8">
+        <div className="group relative w-36 h-36 sm:w-52 sm:h-52 rounded-2xl overflow-hidden bg-neutral-800 shrink-0 mx-auto sm:mx-0 shadow-[var(--shadow-lg)] ring-1 ring-white/[0.06]">
           {hasCover ? (
             <img
               src={`${cover}?param=400y400`}
@@ -120,21 +115,14 @@ export default function AlbumDetail() {
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">
-              无封面
-            </div>
+            <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">无封面</div>
           )}
-          {/* 封面底部渐变，增强层次 */}
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
         </div>
 
-        <div className="flex flex-col justify-end min-w-0 text-center md:text-left">
-          <div className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-2">
-            专辑
-          </div>
-          <h1 className="text-2xl md:text-4xl font-bold tracking-tight mb-3 line-clamp-2">
-            {album.name}
-          </h1>
+        <div className="flex flex-col justify-end min-w-0 text-center sm:text-left">
+          <div className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-2">专辑</div>
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight mb-3 line-clamp-2">{album.name}</h1>
 
           <div className="text-sm text-neutral-400 mb-1">
             歌手：
@@ -161,7 +149,7 @@ export default function AlbumDetail() {
             </div>
           )}
 
-          <div className="flex gap-3 flex-wrap justify-center md:justify-start">
+          <div className="flex gap-3 flex-wrap justify-center sm:justify-start">
             <button
               disabled={!songs.length}
               onClick={() => playAll(songs, 0)}
@@ -181,7 +169,6 @@ export default function AlbumDetail() {
         </div>
       </div>
 
-      {/* 歌曲列表 */}
       {songs.length > 0 ? (
         <SongList songs={songs} showAlbum={false} />
       ) : (

@@ -1,10 +1,7 @@
 // src/pages/Settings.tsx
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  ArrowLeft, Trash2, HardDrive, Database, AlertTriangle,
-  Check, Palette, Pipette, Activity,
-} from 'lucide-react'
+import { ArrowLeft, Trash2, HardDrive, Database, AlertTriangle, Check, Palette, Pipette, Activity, Image as ImageIcon, RefreshCw } from 'lucide-react'
 import { usePlayerStore } from '../store/playerStore'
 import type { Quality } from '../api/types'
 import { clearAllCache } from '../utils/cache'
@@ -12,7 +9,6 @@ import type { PlayMode } from '../store/playerStore'
 import { useThemeStore, THEMES, isValidHex } from '../store/themeStore'
 import { useBgStore } from '../store/bgStore'
 import { useBgImageStore } from '../store/bgImageStore'
-import { Image as ImageIcon, RefreshCw, } from 'lucide-react'
 
 const QUALITY_OPTIONS: { value: Quality; label: string; desc: string }[] = [
   { value: 'standard', label: '标准', desc: '128 kbps' },
@@ -104,12 +100,13 @@ export default function Settings() {
   const bgUrl = useBgImageStore(s => s.url)
   const bgBlur = useBgImageStore(s => s.blur)
   const bgOpacity = useBgImageStore(s => s.opacity)
-  const bgLoading = useBgImageStore(s => s.loading)
-  const bgError = useBgImageStore(s => s.error)
   const bgSetBlur = useBgImageStore(s => s.setBlur)
   const bgSetOpacity = useBgImageStore(s => s.setOpacity)
   const bgRefresh = useBgImageStore(s => s.refresh)
   const bgClear = useBgImageStore(s => s.clear)
+  const bgSource = useBgImageStore(s => s.source)
+  const bgLoading = useBgImageStore(s => s.loading)
+  const bgError = useBgImageStore(s => s.error)
 
   return (
     <div className="p-6 max-w-3xl animate-fade-up">
@@ -152,7 +149,11 @@ export default function Settings() {
                       '--tw-ring-color': t.accent,
                     } as any}
                   />
-                  <span className={`text-xs transition-colors ${active ? 'text-white' : 'text-neutral-500'}`}>
+                  <span
+                    className={`text-xs transition-colors ${
+                      active ? 'text-white' : 'text-neutral-500'
+                    }`}
+                  >
                     {t.name}
                   </span>
                 </button>
@@ -162,19 +163,22 @@ export default function Settings() {
 
           {/* 自定义颜色 */}
           <div className="mt-5 pt-5 border-t border-white/[0.06]">
-            <div className="flex items-end gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
               <label
-                className="relative w-10 h-10 rounded-full cursor-pointer shrink-0 ring-1 ring-white/[0.1]"
+                className="relative w-10 h-10 rounded-full cursor-pointer shrink-0 ring-1 ring-white/[0.1] mx-auto sm:mx-0"
                 style={{
                   backgroundColor: hexValid ? normalizedHex : '#ec4899',
-                  boxShadow: themeId === 'custom' ? `0 0 0 2px #171717, 0 0 0 4px ${normalizedHex}` : 'none',
+                  boxShadow:
+                    themeId === 'custom'
+                      ? `0 0 0 2px #171717, 0 0 0 4px ${normalizedHex}`
+                      : 'none',
                 }}
                 title="点击选择颜色"
               >
                 <input
                   type="color"
                   value={hexValid ? normalizedHex : '#ec4899'}
-                  onChange={(e) => {
+                  onChange={e => {
                     setHexInput(e.target.value)
                     setCustomTheme(e.target.value)
                   }}
@@ -186,18 +190,16 @@ export default function Settings() {
                 </div>
               </label>
 
-              <div className="flex-1">
+              <div className="flex-1 w-full">
                 <label className="text-xs text-neutral-500 block mb-1">自定义颜色</label>
                 <input
                   type="text"
                   value={hexInput}
-                  onChange={(e) => handleHexChange(e.target.value)}
+                  onChange={e => handleHexChange(e.target.value)}
                   placeholder="#ec4899"
                   maxLength={7}
                   className={`w-full bg-neutral-800/80 rounded-lg px-3 py-2 text-sm outline-none font-mono transition-colors ${
-                    hexValid
-                      ? 'focus:ring-1 focus:ring-accent/60'
-                      : 'ring-1 ring-red-500/50'
+                    hexValid ? 'focus:ring-1 focus:ring-accent/60' : 'ring-1 ring-red-500/50'
                   }`}
                   aria-label="自定义颜色 HEX"
                 />
@@ -206,7 +208,7 @@ export default function Settings() {
               <button
                 onClick={() => hexValid && setCustomTheme(normalizedHex)}
                 disabled={!hexValid}
-                className="px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] disabled:opacity-40 text-sm transition-colors"
+                className="px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] disabled:opacity-40 text-sm transition-colors w-full sm:w-auto"
               >
                 应用
               </button>
@@ -218,9 +220,7 @@ export default function Settings() {
             <button
               onClick={() => setTheme('cover')}
               className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${
-                themeId === 'cover'
-                  ? 'bg-white/[0.06] ring-1 ring-accent/50'
-                  : 'hover:bg-white/[0.04]'
+                themeId === 'cover' ? 'bg-white/[0.06] ring-1 ring-accent/50' : 'hover:bg-white/[0.04]'
               }`}
               aria-label="跟随当前播放封面"
             >
@@ -297,65 +297,81 @@ export default function Settings() {
           适当调大「发散程度」可以让边缘更柔和；如果设备性能一般，可以调低流动速度。
         </div>
       </section>
-      
+
       {/* 全局背景图 */}
-<section className="mb-10">
-  <SectionTitle icon={<ImageIcon size={14} />}>全局背景图</SectionTitle>
-  <div className="bg-neutral-900/60 border border-white/[0.06] rounded-2xl p-5 space-y-5">
-    {/* 预览 */}
-    <div className="relative h-32 rounded-xl overflow-hidden bg-neutral-800 ring-1 ring-white/[0.06]">
-      {bgUrl && !bgError ? (
-        <img
-          src={bgUrl}
-          alt="背景预览"
-          className="w-full h-full object-cover"
-          style={{ filter: `blur(${bgBlur}px)`, opacity: bgOpacity }}
-        />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">
-          {bgError ? '加载失败，已使用纯色兜底' : '暂无背景图'}
+      <section className="mb-10">
+        <SectionTitle icon={<ImageIcon size={14} />}>全局背景图</SectionTitle>
+        <div className="bg-neutral-900/60 border border-white/[0.06] rounded-2xl p-5 space-y-5">
+          {/* 预览 */}
+          <div className="relative h-32 rounded-xl overflow-hidden bg-neutral-800 ring-1 ring-white/[0.06]">
+            {bgUrl && !bgError ? (
+              <img
+                src={bgUrl}
+                alt="背景预览"
+                className="w-full h-full object-cover"
+                style={{ filter: `blur(${bgBlur}px)`, opacity: bgOpacity }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">
+                {bgError ? '加载失败，已使用纯色兜底' : '暂无背景图'}
+              </div>
+            )}
+          </div>
+
+          <RangeRow
+            label="模糊程度"
+            valueText={`${bgBlur} px`}
+            min={0}
+            max={40}
+            step={1}
+            value={bgBlur}
+            onChange={bgSetBlur}
+          />
+          <RangeRow
+            label="透明度"
+            valueText={`${Math.round(bgOpacity * 100)}%`}
+            min={0}
+            max={1}
+            step={0.05}
+            value={bgOpacity}
+            onChange={bgSetOpacity}
+          />
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => bgRefresh()}
+              disabled={bgLoading}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] disabled:opacity-40 text-sm transition-colors"
+            >
+              <RefreshCw size={14} className={bgLoading ? 'animate-spin' : ''} />
+              {bgLoading ? '加载中...' : '刷新图片'}
+            </button>
+            <button
+              onClick={() => bgClear()}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-sm transition-colors"
+            >
+              <Trash2 size={14} />
+              使用纯色背景
+            </button>
+          </div>
+
+          <div className="text-xs text-neutral-500 leading-relaxed">
+            背景图仅在工作区（播放页之外）显示；每次打开网页会重新获取一张。加载失败时自动回退为纯色背景。
+          </div>
+          <div className="text-xs text-neutral-500">
+            当前来源：
+            {bgLoading
+              ? '检测中...'
+              : bgError
+              ? '纯色兜底'
+              : bgSource === 'yppp'
+              ? 'yppp'
+              : bgSource === 'uapis'
+              ? 'uapis（备用）'
+              : '纯色兜底'}
+          </div>
         </div>
-      )}
-    </div>
-
-    <RangeRow
-      label="模糊程度"
-      valueText={`${bgBlur} px`}
-      min={0} max={40} step={1}
-      value={bgBlur}
-      onChange={bgSetBlur}
-    />
-    <RangeRow
-      label="透明度"
-      valueText={`${Math.round(bgOpacity * 100)}%`}
-      min={0} max={1} step={0.05}
-      value={bgOpacity}
-      onChange={bgSetOpacity}
-    />
-
-    <div className="flex gap-3">
-      <button
-        onClick={() => bgRefresh()}
-        disabled={bgLoading}
-        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] disabled:opacity-40 text-sm transition-colors"
-      >
-        <RefreshCw size={14} className={bgLoading ? 'animate-spin' : ''} />
-        {bgLoading ? '加载中...' : '刷新图片'}
-      </button>
-      <button
-        onClick={() => bgClear()}
-        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-sm transition-colors"
-      >
-        <Trash2 size={14} />
-        使用纯色背景
-      </button>
-    </div>
-
-    <div className="text-xs text-neutral-500 leading-relaxed">
-      背景图仅在工作区（播放页之外）显示；每次打开网页会重新获取一张。加载失败时自动回退为纯色背景。
-    </div>
-  </div>
-</section>
+      </section>
 
       {/* 音质 */}
       <section className="mb-10">
@@ -474,7 +490,7 @@ export default function Settings() {
           </div>
           <div className="flex justify-between">
             <span className="text-neutral-500">版本</span>
-            <span>RC-v5.6-wk</span>
+            <span>RC_V5.7_Weekend_Build</span>
           </div>
           <div className="flex justify-between items-center gap-4">
             <span className="text-neutral-500 shrink-0">API 地址</span>

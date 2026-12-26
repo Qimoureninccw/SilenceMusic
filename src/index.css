@@ -199,3 +199,18 @@ input[type='range'].player-range::-moz-range-track {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.15);
 }
+/* 移动端滑块：thumb 加大，便于触控 */
+@media (max-width: 767px) {
+  input[type='range'].player-range {
+    height: 6px;
+  }
+  input[type='range'].player-range::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.18);
+  }
+  input[type='range'].player-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+  }
+}

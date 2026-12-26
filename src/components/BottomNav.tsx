@@ -1,33 +1,45 @@
 // src/components/BottomNav.tsx
 import { NavLink } from 'react-router-dom'
-import { Compass, Search, BarChart3, Heart, Settings } from 'lucide-react'
+import { Home, Compass, Search, Heart, Settings as SettingsIcon } from 'lucide-react'
 
 const links = [
-  { to: '/', label: '发现', Icon: Compass },
+  { to: '/home', label: '主页', Icon: Home },
+  { to: '/discover', label: '发现', Icon: Compass },
   { to: '/search', label: '搜索', Icon: Search },
-  { to: '/toplist', label: '排行', Icon: BarChart3 },
   { to: '/my', label: '我的', Icon: Heart },
-  { to: '/settings', label: '设置', Icon: Settings },
+  { to: '/settings', label: '设置', Icon: SettingsIcon },
 ]
 
 export default function BottomNav() {
   return (
-    <nav className="md:hidden flex items-center justify-around h-14 bg-neutral-950 border-t border-neutral-800 shrink-0">
-      {links.map(({ to, label, Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={to === '/'}
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] transition-colors ${
-              isActive ? 'text-pink-500' : 'text-neutral-500'
-            }`
-          }
-        >
-          <Icon size={20} />
-          <span>{label}</span>
-        </NavLink>
-      ))}
+    <nav
+      className="h-14 bg-neutral-950/80 backdrop-blur-xl border-t border-white/[0.06]
+                 pb-[env(safe-area-inset-bottom)] box-content"
+      aria-label="底部导航"
+    >
+      <div className="h-14 flex items-stretch">
+        {links.map(({ to, label, Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/home'}
+            className={({ isActive }) =>
+              `flex-1 flex flex-col items-center justify-center gap-1 text-[11px] transition-colors ${
+                isActive
+                  ? 'text-accent'
+                  : 'text-neutral-500 hover:text-neutral-300'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon size={20} className={isActive ? 'text-accent' : ''} />
+                <span>{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </div>
     </nav>
   )
 }

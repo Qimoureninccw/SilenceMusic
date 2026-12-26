@@ -47,7 +47,6 @@ export default function ArtistDetail() {
     return () => { canceled = true }
   }, [id])
 
-  // 加载骨架
   if (loading) {
     return (
       <div className="p-6 animate-pulse">
@@ -58,17 +57,7 @@ export default function ArtistDetail() {
             <div className="h-3 w-12 bg-neutral-800/70 rounded mx-auto md:mx-0" />
             <div className="h-7 md:h-8 w-2/3 bg-neutral-800/70 rounded mx-auto md:mx-0" />
             <div className="h-3.5 w-1/3 bg-neutral-800/70 rounded mx-auto md:mx-0" />
-            <div className="h-3.5 w-1/4 bg-neutral-800/70 rounded mx-auto md:mx-0" />
-            <div className="flex gap-3 mt-2 justify-center md:justify-start">
-              <div className="h-10 w-32 rounded-full bg-neutral-800/70" />
-              <div className="h-10 w-24 rounded-full bg-neutral-800/70" />
-            </div>
           </div>
-        </div>
-        <div className="flex gap-6 border-b border-white/[0.06] mb-6 pb-3">
-          <div className="h-4 w-16 bg-neutral-800/70 rounded" />
-          <div className="h-4 w-12 bg-neutral-800/70 rounded" />
-          <div className="h-4 w-16 bg-neutral-800/70 rounded" />
         </div>
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -79,14 +68,12 @@ export default function ArtistDetail() {
     )
   }
 
-  // 空态
   if (!detail) {
     return (
       <div className="p-6">
         <button
           onClick={() => navigate(-1)}
           className="p-2 rounded-full hover:bg-white/[0.08] text-neutral-400 hover:text-white transition-colors mb-4"
-          title="返回"
           aria-label="返回"
         >
           <ArrowLeft size={20} />
@@ -121,7 +108,6 @@ export default function ArtistDetail() {
         <ArrowLeft size={20} />
       </button>
 
-      {/* 头部 */}
       <div className="flex flex-col md:flex-row gap-6 mb-8">
         <div className="group relative w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden bg-neutral-800 shrink-0 mx-auto md:mx-0 shadow-[var(--shadow-lg)] ring-1 ring-white/[0.06]">
           {hasCover ? (
@@ -131,26 +117,17 @@ export default function ArtistDetail() {
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">
-              无头像
-            </div>
+            <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">无头像</div>
           )}
-          {/* 底部渐变，增强层次 */}
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
         </div>
 
         <div className="flex flex-col justify-end min-w-0 text-center md:text-left">
-          <div className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-2">
-            歌手
-          </div>
-          <h1 className="text-2xl md:text-4xl font-bold tracking-tight mb-3 line-clamp-2">
-            {artist.name}
-          </h1>
+          <div className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-2">歌手</div>
+          <h1 className="text-2xl md:text-4xl font-bold tracking-tight mb-3 line-clamp-2">{artist.name}</h1>
 
           {artist.alias?.length > 0 && (
-            <div className="text-sm text-neutral-400 mb-2">
-              {artist.alias.join(' / ')}
-            </div>
+            <div className="text-sm text-neutral-400 mb-2">{artist.alias.join(' / ')}</div>
           )}
 
           <div className="text-sm text-neutral-400 mb-5">
@@ -177,15 +154,15 @@ export default function ArtistDetail() {
         </div>
       </div>
 
-      {/* Tab 切换 */}
-      <div className="flex gap-6 border-b border-white/[0.06] mb-6">
+      {/* Tab：窄屏可横向滚动 */}
+      <div className="flex gap-6 border-b border-white/[0.06] mb-6 overflow-x-auto no-scrollbar">
         {TABS.map(t => {
           const active = tab === t.key
           return (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`relative pb-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded-t ${
+              className={`relative pb-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded-t ${
                 active ? 'text-white' : 'text-neutral-400 hover:text-white'
               }`}
               aria-selected={active}
@@ -202,7 +179,6 @@ export default function ArtistDetail() {
         })}
       </div>
 
-      {/* 内容 */}
       {tab === 'hot' && (
         hotSongs.length > 0 ? (
           <SongList songs={hotSongs} />
@@ -229,9 +205,7 @@ export default function ArtistDetail() {
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">
-                        无封面
-                      </div>
+                      <div className="w-full h-full flex items-center justify-center text-neutral-600 text-xs">无封面</div>
                     )}
                   </div>
                   <div className="mt-2.5 text-sm font-medium line-clamp-2 text-neutral-100 group-hover:text-white transition-colors">

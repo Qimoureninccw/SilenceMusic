@@ -33,7 +33,6 @@ function ModeIcon({ mode }: { mode: PlayMode }) {
   return <ListMusic size={18} />
 }
 
-/** 逐字染色组件 —— 单层渐变 + 已唱部分呼吸光晕 */
 function WordByWord({
   words,
   currentTime,
@@ -85,7 +84,6 @@ export default function NowPlaying() {
     toggle, next, prev, seek, setVolume, setMode,
   } = usePlayerStore()
 
-  // 获取光影设置
   const { speed, blur, opacity, scale } = useBgStore()
 
   const song: Song | undefined = currentIndex >= 0 ? queue[currentIndex] : undefined
@@ -113,7 +111,6 @@ export default function NowPlaying() {
   const [isManualScrolling, setIsManualScrolling] = useState(false)
   const scrollTimeoutRef = useRef<number | null>(null)
 
-  // 每帧刷新的平滑时间
   const [smoothTime, setSmoothTime] = useState(0)
   useEffect(() => {
     if (!playing) return
@@ -126,7 +123,7 @@ export default function NowPlaying() {
     return () => cancelAnimationFrame(raf)
   }, [playing])
 
-  // 加载歌词
+  // 歌词
   useEffect(() => {
     if (songId === undefined) return
     let canceled = false
@@ -141,7 +138,7 @@ export default function NowPlaying() {
     return () => { canceled = true }
   }, [songId])
 
-  // 加载动态封面
+  // 动态封面
   useEffect(() => {
     if (songId === undefined) return
     let canceled = false
@@ -159,7 +156,7 @@ export default function NowPlaying() {
     return () => { canceled = true }
   }, [songId])
 
-  // 提取背景颜色
+  // 背景色
   useEffect(() => {
     if (!picUrl) return
     let canceled = false
@@ -174,14 +171,11 @@ export default function NowPlaying() {
     return () => { canceled = true }
   }, [picUrl])
 
-  // 当前高亮行
   const currentLine = useMemo(
     () => findCurrentLine(lines, currentTime),
     [lines, currentTime],
   )
-  useEffect(() => {
-    currentLineRef.current = currentLine
-  }, [currentLine])
+  useEffect(() => { currentLineRef.current = currentLine }, [currentLine])
 
   const scrollToLine = useCallback((index: number) => {
     const el = lineRefs.current[index]
@@ -212,13 +206,11 @@ export default function NowPlaying() {
     seek(Math.max(0, Math.min(time, duration > 0 ? duration : time)))
   }
 
-  // 滚动逻辑（自动居中 + 手动接管）
   useEffect(() => {
     if (currentLine >= 0 && !isManualScrolling) scrollToLine(currentLine)
     return () => cancelAnimationFrame(scrollRafRef.current)
   }, [currentLine, isManualScrolling, scrollToLine])
 
-  // 监听用户滑动（鼠标滚轮 / 手指触摸）
   useEffect(() => {
     const box = lyricBoxRef.current
     if (!box) return
@@ -226,14 +218,12 @@ export default function NowPlaying() {
     const handleUserScroll = () => {
       setIsManualScrolling(true)
       if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current)
-
       scrollTimeoutRef.current = window.setTimeout(() => {
         setIsManualScrolling(false)
         scrollToLine(currentLineRef.current)
       }, 1500)
     }
 
-    // Track intentional input, not programmatic scroll events.
     box.addEventListener('wheel', handleUserScroll, { passive: true })
     box.addEventListener('touchmove', handleUserScroll, { passive: true })
 
@@ -245,7 +235,6 @@ export default function NowPlaying() {
     }
   }, [scrollToLine])
 
-  // 键盘快捷键
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target
@@ -285,7 +274,7 @@ export default function NowPlaying() {
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-neutral-950">
-      {/* ===== 背景层：更克制的光晕 + 暗角 ===== */}
+      {/* 背景层 */}
       <div className="fixed inset-0 bg-neutral-950 pointer-events-none">
         {bgColors ? (
           <div
@@ -308,11 +297,7 @@ export default function NowPlaying() {
             style={{ backgroundImage: `url(${cover})`, filter: `blur(${blur}px)`, opacity: 0.28 }}
           />
         )}
-
-        {/* 暗角遮罩 */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(0,0,0,0.55)_100%)]" />
-
-        {/* 噪点层 */}
         <div
           className="absolute inset-0 opacity-[0.03] mix-blend-overlay"
           style={{
@@ -321,10 +306,11 @@ export default function NowPlaying() {
         />
       </div>
 
-      {/* 顶部返回 */}
+      {/* 顶部返回，适配安全区 */}
       <button
         onClick={() => navigate(-1)}
-        className="absolute top-4 left-4 z-20 p-2 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors"
+        className="absolute top-4 left-4 z-20 p-2 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors
+                   mt-[env(safe-area-inset-top)]"
         title="返回 (Esc)"
         aria-label="返回"
       >
@@ -332,11 +318,11 @@ export default function NowPlaying() {
       </button>
 
       {/* 主体 */}
-      <div className="relative z-10 h-full flex flex-col md:flex-row items-center justify-center gap-4 md:gap-12 px-4 md:px-8 pt-14 md:pt-16 pb-44 md:pb-40">
+      <div className="relative z-10 h-full flex flex-col md:flex-row items-center justify-center gap-4 md:gap-12 px-4 md:px-8 pt-14 md:pt-16 pb-[calc(env(safe-area-inset-bottom)+13rem)] md:pb-40">
         {/* 左：封面 + 信息 */}
         <div className="flex flex-col items-center gap-2 md:gap-6 w-full md:max-w-md shrink-0">
           <div
-            className={`relative w-32 h-32 md:w-80 md:h-80 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/[0.06] transition-transform duration-700 ${
+            className={`relative w-40 h-40 md:w-80 md:h-80 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/[0.06] transition-transform duration-700 ${
               playing ? '' : 'scale-95'
             }`}
           >
@@ -364,7 +350,6 @@ export default function NowPlaying() {
               {song.name}
             </div>
 
-            {/* 歌手可点击 */}
             <div className="text-xs md:text-sm text-neutral-300 truncate max-w-[80vw] md:max-w-none">
               {song.ar?.map((a, idx) => (
                 <span key={`${a.id}-${idx}`}>
@@ -380,7 +365,6 @@ export default function NowPlaying() {
               )) ?? ''}
             </div>
 
-            {/* 专辑可点击 */}
             {song.al?.id && (
               <div className="text-neutral-400 text-xs mt-1">
                 专辑：
@@ -400,7 +384,7 @@ export default function NowPlaying() {
         <div className="w-full max-w-xl flex-1 md:flex-none md:h-[28rem] relative min-h-0">
           <div
             ref={lyricBoxRef}
-            className="h-full overflow-y-auto no-scrollbar text-center md:text-left px-6"
+            className="h-full md:h-[28rem] h-[38vh] overflow-y-auto no-scrollbar text-center md:text-left px-4 md:px-6"
           >
             {lines.length === 0 ? (
               <div className="h-full flex items-center justify-center text-neutral-400 text-sm">
@@ -413,7 +397,6 @@ export default function NowPlaying() {
                   const distance = i - currentLine
                   const absDist = Math.abs(distance)
 
-                  // 手动滑动时：当前行保持 1，其余 0.75；自动播放时按距离衰减
                   const opacity = active
                     ? 1
                     : isManualScrolling
@@ -421,13 +404,12 @@ export default function NowPlaying() {
                       : Math.max(0.15, 1 - absDist * 0.35)
                   const blurPx = isManualScrolling ? 0 : (active ? 0 : Math.min(absDist * 1.5, 3))
 
-                  // 固定字号与行高，保证所有行文字 x 轴起点一致
                   const fontSize = 20
+                  const scale = active ? 1.08 : 1
                   const fontWeight = active ? 700 : 400
                   const letterSpacing = active ? '0.02em' : '0'
                   const lineHeight = 1.6
                   const translateY = active ? -2 : 0
-                  const scale = active ? 1.08 : 1
 
                   const transition = `
                     opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
@@ -441,7 +423,6 @@ export default function NowPlaying() {
                     box-shadow 0.4s ease
                   `
 
-                  // 仅在手动态滑动时，当前行才显示毛玻璃块 + 光晕
                   const highlightClass = active && isManualScrolling
                     ? 'border-white/[0.12] bg-white/[0.07] shadow-[0_0_48px_rgba(var(--accent-rgb),0.18)]'
                     : active
@@ -524,9 +505,9 @@ export default function NowPlaying() {
         </div>
       </div>
 
-      {/* 底部控制栏：半透明毛玻璃，透出后方光晕 */}
-      <div className="absolute bottom-0 left-0 right-0 z-20 border-t border-white/[0.06] bg-neutral-950/35 backdrop-blur-xl backdrop-saturate-150">
-        <div className="max-w-4xl mx-auto px-4 md:px-8 py-5 flex flex-col gap-3">
+      {/* 底部控制栏 */}
+      <div className="absolute bottom-0 left-0 right-0 z-20 border-t border-white/[0.06] bg-neutral-950/35 backdrop-blur-xl backdrop-saturate-150 pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-4xl mx-auto px-4 md:px-8 py-4 md:py-5 flex flex-col gap-3">
           <div className="flex items-center gap-3 text-xs text-neutral-300">
             <span className="w-10 text-right tabular-nums">{fmt(currentTime)}</span>
             <input
@@ -551,18 +532,18 @@ export default function NowPlaying() {
               <ModeIcon mode={mode} />
             </button>
 
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-6 md:gap-8">
               <button
                 onClick={prev}
                 className="text-neutral-300 hover:text-white transition-colors"
                 title="上一首"
                 aria-label="上一首"
               >
-                <SkipBack size={28} />
+                <SkipBack size={26} />
               </button>
               <button
                 onClick={toggle}
-                className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+                className="w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center hover:scale-105 transition-transform shadow-[var(--shadow-accent)] hover:brightness-110"
                 title={playing ? '暂停' : '播放'}
                 aria-label={playing ? '暂停' : '播放'}
               >
@@ -577,11 +558,12 @@ export default function NowPlaying() {
                 title="下一首"
                 aria-label="下一首"
               >
-                <SkipForward size={28} />
+                <SkipForward size={26} />
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-neutral-400">
+            {/* 音量：手机隐藏，桌面显示 */}
+            <div className="hidden md:flex items-center gap-2 text-neutral-400">
               <Volume2 size={18} />
               <input
                 type="range"
@@ -594,6 +576,8 @@ export default function NowPlaying() {
                 aria-label="音量"
               />
             </div>
+            {/* 手机端占位，保持三列对齐 */}
+            <div className="md:hidden w-10" />
           </div>
         </div>
       </div>
